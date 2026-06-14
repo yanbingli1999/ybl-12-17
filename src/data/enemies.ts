@@ -1,4 +1,10 @@
-import type { Enemy, EnemyIntent } from '../types';
+import type { Enemy, EnemyIntent, ReputationEffects } from '../types';
+import { 
+  getAvailableEnemiesWithReputation,
+  calculateEnemyWeights,
+  selectEnemyByWeight,
+  applyReputationToEnemy
+} from '../utils/reputation';
 
 interface EnemyTemplate {
   id: string;
@@ -324,16 +330,25 @@ export function generateEnemyIntent(
   };
 }
 
-export function getRandomEnemy(difficulty: number = 1): Enemy {
-  const availableEnemies = enemyTemplates.filter(e => {
-    if (difficulty <= 1) return ['scout_drone', 'fighter'].includes(e.id);
-    if (difficulty <= 2) return ['scout_drone', 'fighter', 'pirate_raider'].includes(e.id);
-    if (difficulty <= 3) return ['fighter', 'pirate_raider', 'cruiser'].includes(e.id);
-    return true;
-  });
+export function getRandomEnemy(difficulty: number = 1, reputationEffects?: ReputationEffects): Enemy {
+  let enemyId: string;
+
+  if (reputationEffects) {
+    const availableIds = getAvailableEnemiesWithReputation(difficulty, reputationEffects);
+    const weighted = calculateEnemyWeights(availableIds, reputationEffects);
+    enemyId = selectEnemyByWeight(weighted);
+  } else {
+    const availableEnemies = enemyTemplates.filter(e => {
+      if (difficulty <= 1) return ['scout_drone', 'fighter'].includes(e.id);
+      if (difficulty <= 2) return ['scout_drone', 'fighter', 'pirate_raider'].includes(e.id);
+      if (difficulty <= 3) return ['fighter', 'pirate_raider', 'cruiser'].includes(e.id);
+      return true;
+    });
+    const template = availableEnemies[Math.floor(Math.random() * availableEnemies.length)];
+    enemyId = template.id;
+  }
   
-  const template = availableEnemies[Math.floor(Math.random() * availableEnemies.length)];
-  const enemy = createEnemy(template.id);
+  let enemy = createEnemy(enemyId);
   
   const difficultyMultiplier = 1 + (difficulty - 1) * 0.2;
   enemy.hp = Math.floor(enemy.hp * difficultyMultiplier);
@@ -341,6 +356,10 @@ export function getRandomEnemy(difficulty: number = 1): Enemy {
   enemy.shield = Math.floor(enemy.shield * difficultyMultiplier);
   enemy.maxShield = enemy.shield;
   enemy.attack = Math.floor(enemy.attack * difficultyMultiplier);
+
+  if (reputationEffects) {
+    enemy = applyReputationToEnemy(enemy, reputationEffects);
+  }
   
   return enemy;
 }

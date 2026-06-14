@@ -85,7 +85,7 @@ export interface BattleLogEntry {
   isCrit?: boolean;
 }
 
-export type BattleResult = 'ongoing' | 'victory' | 'defeat' | 'fled';
+export type BattleResult = 'ongoing' | 'victory' | 'defeat' | 'fled' | 'surrendered';
 export type BattlePhase = 'player' | 'enemy' | 'ended';
 
 export interface BattleState {
@@ -174,6 +174,7 @@ export interface GameSaveData {
   battleHistory: BattleRecord[];
   stats: GameStats;
   rewardPoints: number;
+  reputation: ReputationState;
 }
 
 export interface DiceFace {
@@ -195,4 +196,78 @@ export interface DamageResult {
   shieldAbsorbed: number;
   isCrit: boolean;
   isMiss: boolean;
+}
+
+export type FactionId = 'guild' | 'legion' | 'smuggler' | 'research';
+
+export type ReputationLevel = 
+  | 'hated' 
+  | 'hostile' 
+  | 'unfriendly' 
+  | 'neutral' 
+  | 'friendly' 
+  | 'honored' 
+  | 'exalted';
+
+export interface FactionReputation {
+  factionId: FactionId;
+  value: number;
+  level: ReputationLevel;
+}
+
+export interface FactionUpgrade {
+  id: string;
+  name: string;
+  description: string;
+  requiredReputation: number;
+  effect: string;
+  unlocked: boolean;
+  icon: string;
+}
+
+export interface Faction {
+  id: FactionId;
+  name: string;
+  description: string;
+  icon: string;
+  color: string;
+  enemies: string[];
+  allies: string[];
+  upgrades: FactionUpgrade[];
+}
+
+export interface ReputationChange {
+  factionId: FactionId;
+  amount: number;
+  reason: string;
+}
+
+export interface WantedStatus {
+  factionId: FactionId;
+  level: 'none' | 'low' | 'medium' | 'high' | 'extreme';
+  bounty: number;
+}
+
+export interface ReputationState {
+  reputations: Record<FactionId, FactionReputation>;
+  wantedStatuses: Record<FactionId, WantedStatus>;
+  unlockedUpgrades: string[];
+}
+
+export interface ReputationEffects {
+  rewardMultiplier: number;
+  enemySpawnModifiers: Record<string, number>;
+  enemyStatModifiers: Record<string, number>;
+  hasReinforcements: Record<FactionId, boolean>;
+  canSurrender: Record<FactionId, boolean>;
+}
+
+export type BattleActionType = 'victory' | 'defeat' | 'flee' | 'salvage' | 'special_event';
+
+export interface FactionEnemyModifier {
+  enemyId: string;
+  spawnWeightMultiplier: number;
+  statMultiplier: number;
+  hasReinforcements: boolean;
+  canSurrender: boolean;
 }

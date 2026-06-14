@@ -1,6 +1,10 @@
-import type { GameSaveData, Ship, Upgrade, GameConfig, BattleRecord, GameStats } from '../types';
+import type { 
+  GameSaveData, Ship, Upgrade, GameConfig, BattleRecord, GameStats,
+  FactionReputation, FactionId, WantedStatus, ReputationState
+} from '../types';
 import { createDefaultShip, createDefaultUpgrades } from '../data/defaultShip';
 import { defaultConfig } from '../data/defaultConfig';
+import { createDefaultReputationState } from '../data/factions';
 
 const STORAGE_KEY = 'starship_dice_commander_save';
 
@@ -24,6 +28,7 @@ export function createDefaultSaveData(): GameSaveData {
     battleHistory: [],
     stats: { ...defaultStats },
     rewardPoints: 0,
+    reputation: createDefaultReputationState(),
   };
 }
 
@@ -58,6 +63,7 @@ function validateSaveData(data: GameSaveData): GameSaveData {
     battleHistory: data.battleHistory || [],
     stats: { ...defaults.stats, ...data.stats },
     rewardPoints: typeof data.rewardPoints === 'number' ? data.rewardPoints : 0,
+    reputation: data.reputation || defaults.reputation,
   };
 }
 
@@ -144,4 +150,44 @@ export function importSaveData(jsonString: string): boolean {
     console.error('Failed to import save data:', e);
     return false;
   }
+}
+
+export function saveReputation(reputations: Record<FactionId, FactionReputation>): void {
+  const data = loadSaveData();
+  data.reputation.reputations = reputations;
+  saveSaveData(data);
+}
+
+export function loadReputation(): Record<FactionId, FactionReputation> {
+  return loadSaveData().reputation.reputations;
+}
+
+export function saveWantedStatuses(statuses: Record<FactionId, WantedStatus>): void {
+  const data = loadSaveData();
+  data.reputation.wantedStatuses = statuses;
+  saveSaveData(data);
+}
+
+export function loadWantedStatuses(): Record<FactionId, WantedStatus> {
+  return loadSaveData().reputation.wantedStatuses;
+}
+
+export function saveUnlockedUpgrades(upgrades: string[]): void {
+  const data = loadSaveData();
+  data.reputation.unlockedUpgrades = upgrades;
+  saveSaveData(data);
+}
+
+export function loadUnlockedUpgrades(): string[] {
+  return loadSaveData().reputation.unlockedUpgrades;
+}
+
+export function saveReputationState(state: ReputationState): void {
+  const data = loadSaveData();
+  data.reputation = state;
+  saveSaveData(data);
+}
+
+export function loadReputationState(): ReputationState {
+  return loadSaveData().reputation;
 }

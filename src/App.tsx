@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { NavBar } from "@/components/UI/NavBar";
 import { BattlePage } from "@/pages/BattlePage";
+import { ReputationPage } from "@/pages/ReputationPage";
 import { UpgradePage } from "@/pages/UpgradePage";
 import { HistoryPage } from "@/pages/HistoryPage";
 import { ConfigPage } from "@/pages/ConfigPage";
@@ -13,6 +14,7 @@ export default function App() {
           <NavBar />
           <Routes>
             <Route path="/" element={<BattlePage />} />
+            <Route path="/reputation" element={<ReputationPage />} />
             <Route path="/upgrade" element={<UpgradePage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/config" element={<ConfigPage />} />

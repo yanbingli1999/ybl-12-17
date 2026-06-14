@@ -5,11 +5,13 @@ import './index.css'
 import { useShipStore } from './store/useShipStore'
 import { useConfigStore } from './store/useConfigStore'
 import { useGameStore } from './store/useGameStore'
+import { useReputationStore } from './store/useReputationStore'
 
 function initializeApp() {
   useShipStore.getState().loadSavedData()
   useConfigStore.getState().loadSavedConfig()
   useGameStore.getState().loadHistory()
+  useReputationStore.getState().loadSavedData()
 }
 
 initializeApp()

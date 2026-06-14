@@ -1,14 +1,18 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Swords, Wrench, History, Settings, Coins } from 'lucide-react';
+import { Swords, Wrench, History, Settings, Coins, Star } from 'lucide-react';
 import { useShipStore } from '../../store/useShipStore';
+import { useReputationStore } from '../../store/useReputationStore';
 
 export const NavBar: React.FC = () => {
   const location = useLocation();
   const { rewardPoints, stats } = useShipStore();
+  const { getReputationEffects } = useReputationStore();
+  const effects = getReputationEffects();
 
   const navItems = [
     { path: '/', icon: Swords, label: '战斗' },
+    { path: '/reputation', icon: Star, label: '声望' },
     { path: '/upgrade', icon: Wrench, label: '改装' },
     { path: '/history', icon: History, label: '战报' },
     { path: '/config', icon: Settings, label: '设置' },
@@ -48,6 +52,10 @@ export const NavBar: React.FC = () => {
             <div className="flex items-center gap-1 text-neon-yellow">
               <Coins className="w-4 h-4" />
               <span className="font-display font-bold">{rewardPoints}</span>
+            </div>
+            <div className="flex items-center gap-1 text-neon-purple">
+              <Star className="w-4 h-4" />
+              <span className="font-display font-bold">x{effects.rewardMultiplier.toFixed(2)}</span>
             </div>
             <div className="text-gray-400">
               胜场: <span className="text-neon-green font-display">{stats.victories}</span>

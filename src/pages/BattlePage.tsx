@@ -11,6 +11,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useDiceStore } from '../store/useDiceStore';
 import { useShipStore } from '../store/useShipStore';
 import { hasAnyDiceAssigned } from '../utils/dice';
+import { useReputationStore } from '../store/useReputationStore';
 
 export const BattlePage: React.FC = () => {
   const { 
@@ -22,9 +23,13 @@ export const BattlePage: React.FC = () => {
     resetBattle,
     setDifficulty,
     isReplaying,
+    showSurrenderOption,
+    acceptSurrender,
   } = useGameStore();
   const { dice } = useDiceStore();
   const { rewardPoints, addRewardPoints } = useShipStore();
+  const { getReputationEffects } = useReputationStore();
+  const reputationEffects = getReputationEffects();
   const [showResultModal, setShowResultModal] = useState(false);
 
   useEffect(() => {
@@ -64,6 +69,7 @@ export const BattlePage: React.FC = () => {
       case 'victory': return <Trophy className="w-16 h-16 text-neon-yellow" />;
       case 'defeat': return <Skull className="w-16 h-16 text-neon-red" />;
       case 'fled': return <Flag className="w-16 h-16 text-gray-500" />;
+      case 'surrendered': return <Trophy className="w-16 h-16 text-neon-green" />;
       default: return null;
     }
   };
@@ -74,6 +80,7 @@ export const BattlePage: React.FC = () => {
       case 'victory': return '胜利！';
       case 'defeat': return '战败...';
       case 'fled': return '成功撤退';
+      case 'surrendered': return '敌方投降！';
       default: return '';
     }
   };
@@ -197,18 +204,45 @@ export const BattlePage: React.FC = () => {
           <DiceArea disabled={!isPlayerPhase || isReplaying} />
           
           {isPlayerPhase && !isReplaying && (
-            <div className="flex justify-center gap-4">
-              <button
-                onClick={handleConfirmTurn}
-                disabled={!canConfirm}
-                className={`
-                  btn-success flex items-center gap-2
-                  ${!canConfirm ? 'opacity-50 cursor-not-allowed' : ''}
-                `}
-              >
-                <SkipForward className="w-5 h-5" />
-                确认回合
-              </button>
+            <div className="flex flex-col items-center gap-3">
+              {showSurrenderOption && (
+                <div className="w-full max-w-sm bg-green-900/20 border border-green-500/50 rounded-lg p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-green-400 font-medium">敌方投降</h4>
+                      <p className="text-sm text-gray-400">
+                        {battleState?.enemy.name} 愿意投降，接受可获得 {Math.floor(battleState ? battleState.rewardPoints * reputationEffects.rewardMultiplier : 0)} 奖励
+                      </p>
+                    </div>
+                    <button
+                      onClick={acceptSurrender}
+                      className="px-4 py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg font-medium transition-colors"
+                    >
+                      接受
+                    </button>
+                  </div>
+                </div>
+              )}
+              
+              <div className="flex justify-center gap-4">
+                <button
+                  onClick={handleConfirmTurn}
+                  disabled={!canConfirm}
+                  className={`
+                    btn-success flex items-center gap-2
+                    ${!canConfirm ? 'opacity-50 cursor-not-allowed' : ''}
+                  `}
+                >
+                  <SkipForward className="w-5 h-5" />
+                  确认回合
+                </button>
+              </div>
+
+              {reputationEffects.rewardMultiplier > 1 && (
+                <div className="text-sm text-neon-purple">
+                  奖励倍率: x{reputationEffects.rewardMultiplier.toFixed(2)}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -239,12 +273,23 @@ export const BattlePage: React.FC = () => {
             战斗持续 {battleState.turn} 回合
           </p>
 
-          {battleState.result === 'victory' && (
-            <div className="bg-neon-yellow/10 border border-neon-yellow/30 rounded-lg p-4 mb-6">
+          {(battleState.result === 'victory' || battleState.result === 'surrendered') && (
+            <div className={`border rounded-lg p-4 mb-6 ${
+              battleState.result === 'surrendered' 
+                ? 'bg-neon-green/10 border-neon-green/30' 
+                : 'bg-neon-yellow/10 border-neon-yellow/30'
+            }`}>
               <div className="text-sm text-gray-400 mb-1">获得奖励</div>
-              <div className="text-3xl font-display font-bold text-neon-yellow">
+              <div className={`text-3xl font-display font-bold ${
+                battleState.result === 'surrendered' ? 'text-neon-green' : 'text-neon-yellow'
+              }`}>
                 +{battleState.rewardPoints} 💰
               </div>
+              {reputationEffects.rewardMultiplier > 1 && (
+                <div className="text-xs text-gray-500 mt-1">
+                  含声望加成 x{reputationEffects.rewardMultiplier.toFixed(2)}
+                </div>
+              )}
             </div>
           )}
 

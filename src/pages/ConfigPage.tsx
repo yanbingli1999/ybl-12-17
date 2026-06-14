@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Settings, RotateCcw, Save, Flame, Shield, Crosshair, Wrench, Zap, Info } from 'lucide-react';
+import { Settings, RotateCcw, Save, Flame, Shield, Crosshair, Wrench, Zap, Info, Star } from 'lucide-react';
 import { useConfigStore } from '../store/useConfigStore';
 import { useShipStore } from '../store/useShipStore';
+import { useReputationStore } from '../store/useReputationStore';
 import { Modal } from '../components/UI/Modal';
 import { resetSaveData, exportSaveData, importSaveData } from '../utils/storage';
 import { defaultConfig } from '../data/defaultConfig';
@@ -9,7 +10,9 @@ import { defaultConfig } from '../data/defaultConfig';
 export const ConfigPage: React.FC = () => {
   const { config, updateConfig, resetConfig } = useConfigStore();
   const { resetShip } = useShipStore();
+  const { resetReputation } = useReputationStore();
   const [showResetModal, setShowResetModal] = useState(false);
+  const [showResetReputationModal, setShowResetReputationModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState('');
@@ -26,8 +29,14 @@ export const ConfigPage: React.FC = () => {
     resetSaveData();
     resetShip();
     resetConfig();
+    resetReputation();
     setShowResetModal(false);
     window.location.reload();
+  };
+
+  const handleResetReputation = () => {
+    resetReputation();
+    setShowResetReputationModal(false);
   };
 
   const handleExportData = () => {
@@ -287,6 +296,14 @@ export const ConfigPage: React.FC = () => {
         </button>
         
         <button
+          onClick={() => setShowResetReputationModal(true)}
+          className="px-4 py-2 bg-neon-purple/20 border border-neon-purple text-neon-purple rounded-lg hover:bg-neon-purple/30 transition-colors flex items-center gap-2"
+        >
+          <Star className="w-4 h-4" />
+          重置声望
+        </button>
+        
+        <button
           onClick={handleExportData}
           className="px-4 py-2 bg-neon-green/20 border border-neon-green text-neon-green rounded-lg hover:bg-neon-green/30 transition-colors flex items-center gap-2"
         >
@@ -388,6 +405,40 @@ export const ConfigPage: React.FC = () => {
               className="flex-1 btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               导入
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={showResetReputationModal}
+        onClose={() => setShowResetReputationModal(false)}
+        title="确认重置声望"
+        maxWidth="max-w-md"
+      >
+        <div className="text-center">
+          <div className="text-5xl mb-4">⭐</div>
+          <h3 className="text-xl font-display font-bold text-neon-purple mb-2">
+            确定要重置所有声望吗？
+          </h3>
+          <p className="text-gray-400 mb-6">
+            此操作将清除所有派系声望、通缉状态和已解锁的派系升级。
+            <br />
+            <span className="text-neon-purple font-bold">此操作无法撤销！</span>
+          </p>
+          
+          <div className="flex gap-4">
+            <button
+              onClick={() => setShowResetReputationModal(false)}
+              className="flex-1 px-4 py-3 bg-space-700 border border-space-600 rounded-lg text-white hover:bg-space-600 transition-colors"
+            >
+              取消
+            </button>
+            <button
+              onClick={handleResetReputation}
+              className="flex-1 px-4 py-3 bg-neon-purple/20 border border-neon-purple text-neon-purple rounded-lg hover:bg-neon-purple/30 transition-colors"
+            >
+              确认重置
             </button>
           </div>
         </div>

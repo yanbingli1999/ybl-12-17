@@ -7,12 +7,14 @@ import { getRandomEnemy, generateEnemyIntent } from '../data/enemies';
 import { useShipStore } from './useShipStore';
 import { useDiceStore } from './useDiceStore';
 import { useConfigStore } from './useConfigStore';
+import { useReputationStore } from './useReputationStore';
 import { 
   executePlayerActions, 
   executeEnemyIntent, 
   checkBattleEnd,
   calculateReward,
 } from '../utils/battle';
+import { calculateRewardWithReputation, checkSurrender, checkReinforcements } from '../utils/reputation';
 import { addBattleRecord, loadBattleHistory, updateStats } from '../utils/storage';
 import { unassignAllDice } from '../utils/dice';
 
@@ -24,11 +26,15 @@ interface GameState {
   replayIndex: number;
   isReplaying: boolean;
   replaySpeed: number;
+  canEnemySurrender: boolean;
+  hasEnemyReinforcements: boolean;
+  showSurrenderOption: boolean;
   
   startBattle: () => void;
   confirmTurn: () => void;
   fleeBattle: () => void;
-  endBattle: (result: 'victory' | 'defeat' | 'fled') => void;
+  endBattle: (result: 'victory' | 'defeat' | 'fled' | 'surrendered') => void;
+  acceptSurrender: () => void;
   addLog: (log: BattleLogEntry) => void;
   loadHistory: () => void;
   startReplay: (recordId: string) => void;
@@ -48,11 +54,16 @@ export const useGameStore = create<GameState>((set, get) => ({
   replayIndex: -1,
   isReplaying: false,
   replaySpeed: 1,
+  canEnemySurrender: false,
+  hasEnemyReinforcements: false,
+  showSurrenderOption: false,
   
   startBattle: () => {
     const { currentDifficulty } = get();
     const shipStore = useShipStore.getState();
     const config = useConfigStore.getState().config;
+    const reputationStore = useReputationStore.getState();
+    const reputationEffects = reputationStore.getReputationEffects();
     
     shipStore.applyUpgradeEffects();
     const player = { ...shipStore.ship };
@@ -61,8 +72,11 @@ export const useGameStore = create<GameState>((set, get) => ({
     player.energy = player.maxEnergy;
     player.cabins = player.cabins.map(c => ({ ...c, damaged: false, cooldown: 0 }));
     
-    const enemy = getRandomEnemy(currentDifficulty);
+    const enemy = getRandomEnemy(currentDifficulty, reputationEffects);
     
+    const hasReinforcements = checkReinforcements(enemy, reputationEffects);
+    const canSurrender = checkSurrender(enemy, reputationEffects);
+
     const battleState: BattleState = {
       id: `battle_${Date.now()}`,
       turn: 1,
@@ -82,6 +96,17 @@ export const useGameStore = create<GameState>((set, get) => ({
       rewardPoints: 0,
     };
     
+    if (hasReinforcements) {
+      battleState.logs.push({
+        id: `log_${Date.now()}_reinforce`,
+        turn: 1,
+        type: 'system',
+        source: 'system',
+        message: `警告：检测到敌方增援信号！`,
+        timestamp: Date.now(),
+      });
+    }
+    
     const replayData: ReplayData = {
       initialState: JSON.parse(JSON.stringify(battleState)),
       actions: [],
@@ -92,18 +117,23 @@ export const useGameStore = create<GameState>((set, get) => ({
       replayData,
       replayIndex: -1,
       isReplaying: false,
+      hasEnemyReinforcements: hasReinforcements,
+      canEnemySurrender: canSurrender,
+      showSurrenderOption: false,
     });
     
     useDiceStore.getState().resetDice();
   },
   
   confirmTurn: () => {
-    const { battleState, replayData } = get();
+    const { battleState, replayData, canEnemySurrender } = get();
     if (!battleState || battleState.phase !== 'player') return;
     
     const diceStore = useDiceStore.getState();
     const config = useConfigStore.getState().config;
     const shipStore = useShipStore.getState();
+    const reputationStore = useReputationStore.getState();
+    const reputationEffects = reputationStore.getReputationEffects();
     
     const { dice } = diceStore;
     const wasDefending = battleState.enemy.intent.type === 'defend';
@@ -132,6 +162,21 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (result !== 'ongoing') {
       get().endBattle(result);
       return;
+    }
+
+    if (canEnemySurrender) {
+      const shouldSurrender = checkSurrender(newState.enemy, reputationEffects);
+      if (shouldSurrender) {
+        set({ showSurrenderOption: true });
+        newState.logs.push({
+          id: `log_${Date.now()}_surrender`,
+          turn: battleState.turn,
+          type: 'system',
+          source: 'system',
+          message: `${newState.enemy.name} 表示愿意投降！`,
+          timestamp: Date.now(),
+        });
+      }
     }
     
     newState.phase = 'enemy';
@@ -306,16 +351,45 @@ export const useGameStore = create<GameState>((set, get) => ({
     get().endBattle('fled');
   },
   
+  acceptSurrender: () => {
+    const { battleState } = get();
+    if (!battleState) return;
+
+    const newLog: BattleLogEntry = {
+      id: `log_${Date.now()}_accept`,
+      turn: battleState.turn,
+      type: 'system',
+      source: 'system',
+      message: `接受了 ${battleState.enemy.name} 的投降！`,
+      timestamp: Date.now(),
+    };
+
+    set({
+      battleState: {
+        ...battleState,
+        logs: [...battleState.logs, newLog],
+      },
+      showSurrenderOption: false,
+    });
+
+    get().endBattle('surrendered');
+  },
+
   endBattle: (result) => {
     const { battleState, replayData } = get();
     if (!battleState) return;
     
     const shipStore = useShipStore.getState();
     const config = useConfigStore.getState().config;
+    const reputationStore = useReputationStore.getState();
+    const reputationEffects = reputationStore.getReputationEffects();
     
-    const reward = result === 'victory' 
-      ? calculateReward(result, battleState.turn, get().currentDifficulty)
-      : 0;
+    let baseReward = 0;
+    if (result === 'victory' || result === 'surrendered') {
+      baseReward = calculateReward('victory', battleState.turn, get().currentDifficulty);
+    }
+    
+    const reward = calculateRewardWithReputation(baseReward, reputationEffects);
     
     const newState: BattleState = {
       ...battleState,
@@ -348,7 +422,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const newStats = { ...shipStore.stats };
     newStats.totalBattles += 1;
     
-    if (result === 'victory') {
+    if (result === 'victory' || result === 'surrendered') {
       newStats.victories += 1;
       newStats.currentStreak += 1;
       newStats.longestStreak = Math.max(newStats.longestStreak, newStats.currentStreak);
@@ -359,10 +433,19 @@ export const useGameStore = create<GameState>((set, get) => ({
     
     updateStats(newStats);
     shipStore.stats = newStats;
+
+    if (result === 'victory' || result === 'surrendered') {
+      reputationStore.updateReputationFromBattle('victory', battleState.enemy.type, get().currentDifficulty);
+    } else if (result === 'defeat') {
+      reputationStore.updateReputationFromBattle('defeat', battleState.enemy.type, get().currentDifficulty);
+    } else if (result === 'fled') {
+      reputationStore.updateReputationFromBattle('flee', battleState.enemy.type, get().currentDifficulty);
+    }
     
     set({ 
       battleState: newState,
       battleHistory: [newRecord, ...get().battleHistory],
+      showSurrenderOption: false,
     });
   },
   
