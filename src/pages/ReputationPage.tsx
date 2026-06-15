@@ -294,6 +294,58 @@ export const ReputationPage: React.FC = () => {
                 x{effects.rewardMultiplier.toFixed(2)}
               </span>
             </div>
+
+            {(effects.attackBonus > 0 || effects.defenseBonus > 0 || effects.evasionBonus > 0 || 
+              effects.shieldBonus > 0 || effects.critDamageBonus > 0 || effects.autoHealPercent > 0 ||
+              effects.upgradeDiscount > 0) && (
+              <div className="p-3 bg-green-900/10 border border-green-500/30 rounded-lg">
+                <h4 className="text-sm font-medium text-neon-green mb-2">派系加成效果</h4>
+                <div className="space-y-1">
+                  {effects.attackBonus > 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-400">攻击力加成</span>
+                      <span className="text-green-400">+{(effects.attackBonus * 100).toFixed(0)}%</span>
+                    </div>
+                  )}
+                  {effects.defenseBonus > 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-400">防御力加成</span>
+                      <span className="text-green-400">+{(effects.defenseBonus * 100).toFixed(0)}%</span>
+                    </div>
+                  )}
+                  {effects.evasionBonus > 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-400">闪避率加成</span>
+                      <span className="text-green-400">+{(effects.evasionBonus * 100).toFixed(0)}%</span>
+                    </div>
+                  )}
+                  {effects.shieldBonus > 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-400">护盾上限加成</span>
+                      <span className="text-green-400">+{(effects.shieldBonus * 100).toFixed(0)}%</span>
+                    </div>
+                  )}
+                  {effects.critDamageBonus > 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-400">暴击率加成</span>
+                      <span className="text-green-400">+{(effects.critDamageBonus * 100).toFixed(0)}%</span>
+                    </div>
+                  )}
+                  {effects.autoHealPercent > 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-400">每回合自动治疗</span>
+                      <span className="text-green-400">+{(effects.autoHealPercent * 100).toFixed(0)}% HP</span>
+                    </div>
+                  )}
+                  {effects.upgradeDiscount > 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-400">升级费用折扣</span>
+                      <span className="text-green-400">-{(effects.upgradeDiscount * 100).toFixed(0)}%</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
             
             {Object.entries(effects.enemySpawnModifiers).length > 0 && (
               <div className="p-3 bg-space-800/50 rounded-lg">
@@ -323,6 +375,14 @@ export const ReputationPage: React.FC = () => {
                       </span>
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {effects.blackMarketUnlocked && (
+              <div className="p-3 bg-purple-900/20 border border-purple-500/50 rounded-lg">
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-purple-400">🔌 黑市渠道已解锁</span>
                 </div>
               </div>
             )}
@@ -373,6 +433,41 @@ export const ReputationPage: React.FC = () => {
                 )}
               </div>
             </div>
+
+            {Object.values(effects.playerReinforcements).some(v => v) && (
+              <div className="p-3 bg-blue-900/20 border border-blue-500/30 rounded-lg">
+                <h4 className="text-sm font-medium text-neon-blue mb-2">我方增援</h4>
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(effects.playerReinforcements).map(([factionId, hasReinforce]) => (
+                    hasReinforce && (
+                      <span 
+                        key={factionId}
+                        className="text-xs bg-blue-900/30 text-blue-400 px-2 py-1 rounded flex items-center gap-1"
+                      >
+                        <Swords className="w-3 h-3" />
+                        {factions.find(f => f.id === factionId)?.name} 支援可召唤
+                      </span>
+                    )
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {Object.values(effects.surrenderChanceBonus).some(v => v > 0) && (
+              <div className="p-3 bg-yellow-900/20 border border-yellow-500/30 rounded-lg">
+                <h4 className="text-sm font-medium text-neon-yellow mb-2">投降概率加成</h4>
+                <div className="space-y-1">
+                  {Object.entries(effects.surrenderChanceBonus).map(([factionId, chance]) => (
+                    chance > 0 && (
+                      <div key={factionId} className="flex items-center justify-between text-sm">
+                        <span className="text-gray-400">{factions.find(f => f.id === factionId)?.name}</span>
+                        <span className="text-yellow-400">+{(chance * 100).toFixed(0)}%</span>
+                      </div>
+                    )
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="p-3 bg-space-800/50 rounded-lg">
               <h4 className="text-sm font-medium text-gray-300 mb-2">声望等级说明</h4>

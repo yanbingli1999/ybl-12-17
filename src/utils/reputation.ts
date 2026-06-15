@@ -191,7 +191,9 @@ export function checkSurrender(
   if (hpPercent > 0.3) return false;
 
   if (effects.canSurrender[enemyFaction]) {
-    return Math.random() < 0.3;
+    let baseChance = 0.3;
+    const chanceBonus = effects.surrenderChanceBonus[enemyFaction] || 0;
+    return Math.random() < (baseChance + chanceBonus);
   }
 
   return false;

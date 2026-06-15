@@ -159,6 +159,26 @@ export const useReputationStore = create<ReputationStore>((set, get) => ({
     const { reputations, unlockedUpgrades } = get();
     const effects: ReputationEffects = {
       rewardMultiplier: 1,
+      upgradeDiscount: 0,
+      attackBonus: 0,
+      defenseBonus: 0,
+      evasionBonus: 0,
+      shieldBonus: 0,
+      critDamageBonus: 0,
+      autoHealPercent: 0,
+      surrenderChanceBonus: {
+        guild: 0,
+        legion: 0,
+        smuggler: 0,
+        research: 0,
+      },
+      playerReinforcements: {
+        guild: false,
+        legion: false,
+        smuggler: false,
+        research: false,
+      },
+      blackMarketUnlocked: false,
       enemySpawnModifiers: {},
       enemyStatModifiers: {},
       hasReinforcements: {
@@ -226,6 +246,42 @@ export const useReputationStore = create<ReputationStore>((set, get) => ({
             break;
           case 'enemy_spawn':
             effects.enemySpawnModifiers[effectParams[0]] = parseFloat(effectParams[1]);
+            break;
+          case 'upgrade_discount':
+            effects.upgradeDiscount += parseFloat(effectParams[0]);
+            break;
+          case 'attack_bonus':
+            effects.attackBonus += parseFloat(effectParams[0]);
+            break;
+          case 'defense_bonus':
+            effects.defenseBonus += parseFloat(effectParams[0]);
+            break;
+          case 'evasion_bonus':
+            effects.evasionBonus += parseFloat(effectParams[0]);
+            break;
+          case 'shield_bonus':
+            effects.shieldBonus += parseFloat(effectParams[0]);
+            break;
+          case 'crit_damage':
+            effects.critDamageBonus += parseFloat(effectParams[0]);
+            break;
+          case 'auto_heal':
+            effects.autoHealPercent += parseFloat(effectParams[0]);
+            break;
+          case 'surrender_chance':
+            const surrenderFaction = effectParams[0] as FactionId;
+            if (effects.surrenderChanceBonus[surrenderFaction] !== undefined) {
+              effects.surrenderChanceBonus[surrenderFaction] += parseFloat(effectParams[1]);
+            }
+            break;
+          case 'reinforcement':
+            const reinforceFaction = effectParams[0] as FactionId;
+            if (effects.playerReinforcements[reinforceFaction] !== undefined) {
+              effects.playerReinforcements[reinforceFaction] = true;
+            }
+            break;
+          case 'black_market_unlock':
+            effects.blackMarketUnlocked = true;
             break;
         }
       }

@@ -25,12 +25,21 @@ export const BattlePage: React.FC = () => {
     isReplaying,
     showSurrenderOption,
     acceptSurrender,
+    salvageBattle,
+    triggerSpecialEvent,
+    specialEventTriggered,
+    hasSalvaged,
+    hasEnemyReinforcements,
   } = useGameStore();
   const { dice } = useDiceStore();
   const { rewardPoints, addRewardPoints } = useShipStore();
   const { getReputationEffects } = useReputationStore();
   const reputationEffects = getReputationEffects();
   const [showResultModal, setShowResultModal] = useState(false);
+
+  const estimatedReward = battleState 
+    ? Math.floor((25 + currentDifficulty * 15) * reputationEffects.rewardMultiplier * (battleState.enemy.hp / battleState.enemy.maxHp + 0.3))
+    : 0;
 
   useEffect(() => {
     if (battleState && battleState.result !== 'ongoing') {
@@ -211,7 +220,7 @@ export const BattlePage: React.FC = () => {
                     <div>
                       <h4 className="text-green-400 font-medium">敌方投降</h4>
                       <p className="text-sm text-gray-400">
-                        {battleState?.enemy.name} 愿意投降，接受可获得 {Math.floor(battleState ? battleState.rewardPoints * reputationEffects.rewardMultiplier : 0)} 奖励
+                        {battleState?.enemy.name} 愿意投降，接受可获得约 {estimatedReward} 奖励 (倍率 x{reputationEffects.rewardMultiplier.toFixed(2)})
                       </p>
                     </div>
                     <button
@@ -220,6 +229,33 @@ export const BattlePage: React.FC = () => {
                     >
                       接受
                     </button>
+                  </div>
+                </div>
+              )}
+
+              {specialEventTriggered && battleState?.result === 'ongoing' && (
+                <div className="w-full max-w-sm bg-purple-900/20 border border-purple-500/50 rounded-lg p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-purple-400 font-medium">✨ 特殊事件</h4>
+                      <p className="text-sm text-gray-400">
+                        检测到异常信号，触发可获得奖励、治疗和全派系声望提升
+                      </p>
+                    </div>
+                    <button
+                      onClick={triggerSpecialEvent}
+                      className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg font-medium transition-colors"
+                    >
+                      触发
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {hasEnemyReinforcements && battleState?.result === 'ongoing' && battleState?.turn >= 2 && (
+                <div className="w-full max-w-sm bg-red-900/20 border border-red-500/50 rounded-lg p-3">
+                  <div className="text-red-400 text-sm font-medium">
+                    ⚠️ 警告：检测到敌方增援信号，随时可能到达！
                   </div>
                 </div>
               )}
@@ -307,6 +343,20 @@ export const BattlePage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {['victory', 'surrendered', 'fled'].includes(battleState.result) && (
+            <button
+              onClick={salvageBattle}
+              disabled={hasSalvaged}
+              className={`w-full mb-4 px-4 py-3 rounded-lg font-medium transition-all ${
+                hasSalvaged
+                  ? 'bg-space-700 text-gray-500 cursor-not-allowed'
+                  : 'bg-neon-blue/20 border border-neon-blue/50 text-neon-blue hover:bg-neon-blue/30'
+              }`}
+            >
+              {hasSalvaged ? '✓ 已打捞完成' : '🔧 打捞残骸（获得额外奖励与声望变化）'}
+            </button>
+          )}
 
           <div className="flex gap-4">
             <button

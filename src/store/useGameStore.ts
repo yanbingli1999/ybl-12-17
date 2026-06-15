@@ -29,12 +29,18 @@ interface GameState {
   canEnemySurrender: boolean;
   hasEnemyReinforcements: boolean;
   showSurrenderOption: boolean;
+  hasSalvaged: boolean;
+  specialEventTriggered: boolean;
+  reinforcementTriggered: boolean;
   
   startBattle: () => void;
   confirmTurn: () => void;
   fleeBattle: () => void;
   endBattle: (result: 'victory' | 'defeat' | 'fled' | 'surrendered') => void;
   acceptSurrender: () => void;
+  salvageBattle: () => void;
+  triggerSpecialEvent: () => void;
+  applyReinforcement: () => void;
   addLog: (log: BattleLogEntry) => void;
   loadHistory: () => void;
   startReplay: (recordId: string) => void;
@@ -57,6 +63,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   canEnemySurrender: false,
   hasEnemyReinforcements: false,
   showSurrenderOption: false,
+  hasSalvaged: false,
+  specialEventTriggered: false,
+  reinforcementTriggered: false,
   
   startBattle: () => {
     const { currentDifficulty } = get();
@@ -67,6 +76,23 @@ export const useGameStore = create<GameState>((set, get) => ({
     
     shipStore.applyUpgradeEffects();
     const player = { ...shipStore.ship };
+
+    if (reputationEffects.attackBonus > 0) {
+      player.attack = Math.floor(player.attack * (1 + reputationEffects.attackBonus));
+    }
+    if (reputationEffects.defenseBonus > 0) {
+      player.defense = Math.floor(player.defense * (1 + reputationEffects.defenseBonus));
+    }
+    if (reputationEffects.evasionBonus > 0) {
+      player.evasion = Math.min(0.7, player.evasion + reputationEffects.evasionBonus);
+    }
+    if (reputationEffects.shieldBonus > 0) {
+      player.maxShield = Math.floor(player.maxShield * (1 + reputationEffects.shieldBonus));
+    }
+    if (reputationEffects.critDamageBonus > 0) {
+      player.critRate = Math.min(1, player.critRate + reputationEffects.critDamageBonus);
+    }
+
     player.hp = player.maxHp;
     player.shield = player.maxShield;
     player.energy = player.maxEnergy;
@@ -112,6 +138,18 @@ export const useGameStore = create<GameState>((set, get) => ({
       actions: [],
     };
     
+    const willTriggerSpecialEvent = Math.random() < 0.15;
+    if (willTriggerSpecialEvent) {
+      battleState.logs.push({
+        id: `log_${Date.now()}_event`,
+        turn: 1,
+        type: 'system',
+        source: 'system',
+        message: `检测到特殊事件信号！`,
+        timestamp: Date.now(),
+      });
+    }
+    
     set({ 
       battleState, 
       replayData,
@@ -120,6 +158,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       hasEnemyReinforcements: hasReinforcements,
       canEnemySurrender: canSurrender,
       showSurrenderOption: false,
+      hasSalvaged: false,
+      specialEventTriggered: willTriggerSpecialEvent,
+      reinforcementTriggered: false,
     });
     
     useDiceStore.getState().resetDice();
@@ -135,6 +176,42 @@ export const useGameStore = create<GameState>((set, get) => ({
     const reputationStore = useReputationStore.getState();
     const reputationEffects = reputationStore.getReputationEffects();
     
+    let tempPlayer = { ...battleState.player };
+    const extraLogs: BattleLogEntry[] = [];
+    
+    if (reputationEffects.autoHealPercent > 0 && tempPlayer.hp < tempPlayer.maxHp) {
+      const healAmount = Math.floor(tempPlayer.maxHp * reputationEffects.autoHealPercent);
+      if (healAmount > 0) {
+        tempPlayer.hp = Math.min(tempPlayer.maxHp, tempPlayer.hp + healAmount);
+        extraLogs.push({
+          id: `log_${Date.now()}_autoheal`,
+          turn: battleState.turn,
+          type: 'system',
+          source: 'system',
+          message: `纳米修复系统激活，恢复 ${healAmount} HP`,
+          value: healAmount,
+          timestamp: Date.now(),
+        });
+      }
+    }
+    
+    const playerReinforceFaction = Object.entries(reputationEffects.playerReinforcements).find(
+      ([, active]) => active
+    ) as [string, boolean] | undefined;
+    
+    if (playerReinforceFaction && battleState.turn === 3 && Math.random() < 0.5) {
+      const reinforceDamage = Math.floor(tempPlayer.attack * 0.3);
+      extraLogs.push({
+        id: `log_${Date.now()}_player_reinforce`,
+        turn: battleState.turn,
+        type: 'system',
+        source: 'system',
+        message: `派系支援到达！对敌方造成 ${reinforceDamage} 伤害`,
+        value: reinforceDamage,
+        timestamp: Date.now(),
+      });
+    }
+    
     const { dice } = diceStore;
     const wasDefending = battleState.enemy.intent.type === 'defend';
     let originalDefense = battleState.enemy.defense;
@@ -144,9 +221,14 @@ export const useGameStore = create<GameState>((set, get) => ({
       preparedEnemy.defense = preparedEnemy.defense + 0.2;
     }
     
+    if (playerReinforceFaction && battleState.turn === 3) {
+      const reinforceDamage = Math.floor(tempPlayer.attack * 0.3);
+      preparedEnemy.hp = Math.max(0, preparedEnemy.hp - reinforceDamage);
+    }
+    
     const playerResult = executePlayerActions(
       dice,
-      battleState.player,
+      tempPlayer,
       preparedEnemy,
       config
     );
@@ -155,7 +237,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       ...battleState,
       player: playerResult.newPlayer,
       enemy: playerResult.newEnemy,
-      logs: [...battleState.logs, ...playerResult.logs.map(l => ({ ...l, turn: battleState.turn }))],
+      logs: [...battleState.logs, ...extraLogs, ...playerResult.logs.map(l => ({ ...l, turn: battleState.turn }))],
     };
     
     const result = checkBattleEnd(newState.player, newState.enemy);
@@ -180,6 +262,28 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     
     newState.phase = 'enemy';
+    
+    const { hasEnemyReinforcements, reinforcementTriggered } = get();
+    if (hasEnemyReinforcements && !reinforcementTriggered && newState.turn >= 2 && Math.random() < 0.4) {
+      const reinforcementHp = Math.floor(newState.enemy.maxHp * 0.25);
+      const reinforcementAttack = Math.floor(newState.enemy.attack * 0.15);
+      newState.enemy = {
+        ...newState.enemy,
+        hp: Math.min(newState.enemy.maxHp + reinforcementHp, newState.enemy.hp + reinforcementHp),
+        maxHp: newState.enemy.maxHp + reinforcementHp,
+        attack: newState.enemy.attack + reinforcementAttack,
+      };
+      newState.logs.push({
+        id: `log_${Date.now()}_reinforce`,
+        turn: battleState.turn,
+        type: 'system',
+        source: 'system',
+        message: `敌方增援到达！${newState.enemy.name} 获得 +${reinforcementHp} HP 和 +${reinforcementAttack} 攻击！`,
+        value: reinforcementHp,
+        timestamp: Date.now(),
+      });
+      set({ reinforcementTriggered: true });
+    }
     
     if (newState.enemy.intent.type === 'repair') {
       const healAmount = newState.enemy.intent.value;
@@ -373,6 +477,116 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
 
     get().endBattle('surrendered');
+  },
+
+  salvageBattle: () => {
+    const { battleState, hasSalvaged, currentDifficulty } = get();
+    if (!battleState || hasSalvaged) return;
+    if (!['victory', 'surrendered', 'fled'].includes(battleState.result)) return;
+
+    const reputationStore = useReputationStore.getState();
+    const shipStore = useShipStore.getState();
+
+    reputationStore.updateReputationFromBattle('salvage', battleState.enemy.type, currentDifficulty);
+
+    const salvageReward = Math.floor(5 * currentDifficulty * (0.5 + Math.random()));
+    if (salvageReward > 0) {
+      shipStore.addRewardPoints(salvageReward);
+    }
+
+    const newLog: BattleLogEntry = {
+      id: `log_${Date.now()}_salvage`,
+      turn: battleState.turn,
+      type: 'system',
+      source: 'system',
+      message: salvageReward > 0 
+        ? `打捞成功！获得 ${salvageReward} 奖励点和派系声望变化`
+        : '打捞完成，获得派系声望变化',
+      value: salvageReward,
+      timestamp: Date.now(),
+    };
+
+    set({
+      battleState: {
+        ...battleState,
+        logs: [...battleState.logs, newLog],
+        rewardPoints: battleState.rewardPoints + salvageReward,
+      },
+      hasSalvaged: true,
+    });
+  },
+
+  triggerSpecialEvent: () => {
+    const { battleState, specialEventTriggered, currentDifficulty } = get();
+    if (!battleState || !specialEventTriggered || battleState.result !== 'ongoing') return;
+
+    const reputationStore = useReputationStore.getState();
+    const shipStore = useShipStore.getState();
+
+    reputationStore.updateReputationFromBattle('special_event', battleState.enemy.type, currentDifficulty);
+
+    const eventReward = Math.floor(10 + Math.random() * 20) * currentDifficulty;
+    shipStore.addRewardPoints(eventReward);
+
+    const healAmount = Math.floor(battleState.player.maxHp * 0.1);
+    const newPlayer = {
+      ...battleState.player,
+      hp: Math.min(battleState.player.maxHp, battleState.player.hp + healAmount),
+    };
+
+    const newLog: BattleLogEntry = {
+      id: `log_${Date.now()}_event_trigger`,
+      turn: battleState.turn,
+      type: 'system',
+      source: 'system',
+      message: `触发特殊事件！获得 ${eventReward} 奖励点，恢复 ${healAmount} HP，全派系声望提升`,
+      value: eventReward,
+      timestamp: Date.now(),
+    };
+
+    set({
+      battleState: {
+        ...battleState,
+        player: newPlayer,
+        logs: [...battleState.logs, newLog],
+      },
+      specialEventTriggered: false,
+    });
+  },
+
+  applyReinforcement: () => {
+    const { battleState, hasEnemyReinforcements, reinforcementTriggered } = get();
+    if (!battleState || !hasEnemyReinforcements || reinforcementTriggered) return;
+    if (battleState.result !== 'ongoing') return;
+
+    const reinforcementHp = Math.floor(battleState.enemy.maxHp * 0.25);
+    const reinforcementAttack = Math.floor(battleState.enemy.attack * 0.15);
+
+    const newEnemy = {
+      ...battleState.enemy,
+      hp: Math.min(battleState.enemy.maxHp + reinforcementHp, battleState.enemy.hp + reinforcementHp),
+      maxHp: battleState.enemy.maxHp + reinforcementHp,
+      attack: battleState.enemy.attack + reinforcementAttack,
+    };
+
+    const newLog: BattleLogEntry = {
+      id: `log_${Date.now()}_reinforce`,
+      turn: battleState.turn,
+      type: 'system',
+      source: 'system',
+      message: `敌方增援到达！${battleState.enemy.name} 获得 +${reinforcementHp} HP 和 +${reinforcementAttack} 攻击！`,
+      value: reinforcementHp,
+      timestamp: Date.now(),
+    };
+
+    set({
+      battleState: {
+        ...battleState,
+        enemy: newEnemy,
+        logs: [...battleState.logs, newLog],
+      },
+      reinforcementTriggered: true,
+    });
   },
 
   endBattle: (result) => {

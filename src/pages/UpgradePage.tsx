@@ -1,6 +1,7 @@
 import React from 'react';
 import { Coins, ArrowUp, Zap, Heart, Shield, Target, Crosshair, Navigation, Wrench } from 'lucide-react';
 import { useShipStore } from '../store/useShipStore';
+import { useReputationStore } from '../store/useReputationStore';
 import { ShipStatus } from '../components/Ship/ShipStatus';
 import type { CabinType } from '../types';
 
@@ -36,6 +37,8 @@ const cabinNames: Record<CabinType, string> = {
 
 export const UpgradePage: React.FC = () => {
   const { ship, upgrades, rewardPoints, buyUpgrade, applyUpgradeEffects } = useShipStore();
+  const { getReputationEffects } = useReputationStore();
+  const reputationEffects = getReputationEffects();
 
   const handleBuyUpgrade = (upgradeId: string) => {
     const success = buyUpgrade(upgradeId);
@@ -45,7 +48,8 @@ export const UpgradePage: React.FC = () => {
   };
 
   const getUpgradeCost = (upgrade: typeof upgrades[0]) => {
-    return Math.floor(upgrade.cost * Math.pow(upgrade.costMultiplier, upgrade.currentLevel));
+    const baseCost = Math.floor(upgrade.cost * Math.pow(upgrade.costMultiplier, upgrade.currentLevel));
+    return Math.max(1, Math.floor(baseCost * (1 - reputationEffects.upgradeDiscount)));
   };
 
   const canAfford = (upgrade: typeof upgrades[0]) => {
@@ -61,11 +65,20 @@ export const UpgradePage: React.FC = () => {
         <h2 className="text-2xl font-display font-bold text-neon-blue">
           舰船改装
         </h2>
-        <div className="flex items-center gap-2 bg-space-800 px-4 py-2 rounded-lg">
-          <Coins className="w-5 h-5 text-neon-yellow" />
-          <span className="text-xl font-display font-bold text-neon-yellow">
-            {rewardPoints}
-          </span>
+        <div className="flex items-center gap-3">
+          {reputationEffects.upgradeDiscount > 0 && (
+            <div className="bg-purple-900/30 border border-purple-500/50 px-3 py-2 rounded-lg">
+              <span className="text-sm text-purple-400">
+                🎖️ 会员折扣 -{Math.round(reputationEffects.upgradeDiscount * 100)}%
+              </span>
+            </div>
+          )}
+          <div className="flex items-center gap-2 bg-space-800 px-4 py-2 rounded-lg">
+            <Coins className="w-5 h-5 text-neon-yellow" />
+            <span className="text-xl font-display font-bold text-neon-yellow">
+              {rewardPoints}
+            </span>
+          </div>
         </div>
       </div>
 

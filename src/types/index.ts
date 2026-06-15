@@ -256,6 +256,16 @@ export interface ReputationState {
 
 export interface ReputationEffects {
   rewardMultiplier: number;
+  upgradeDiscount: number;
+  attackBonus: number;
+  defenseBonus: number;
+  evasionBonus: number;
+  shieldBonus: number;
+  critDamageBonus: number;
+  autoHealPercent: number;
+  surrenderChanceBonus: Record<FactionId, number>;
+  playerReinforcements: Record<FactionId, boolean>;
+  blackMarketUnlocked: boolean;
   enemySpawnModifiers: Record<string, number>;
   enemyStatModifiers: Record<string, number>;
   hasReinforcements: Record<FactionId, boolean>;
